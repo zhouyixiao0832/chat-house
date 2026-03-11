@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>聊天屋</title>
+    <style>
+        * {margin: 0; padding: 0; box-sizing: border-box;}
+        body {font-family: "Microsoft YaHei", Arial; background-color: #e5e5e5;}
+        .chat-container {max-width: 800px; margin: 0 auto; background: white; height: 100vh; display: flex; flex-direction: column;}
+        .chat-header {padding: 15px; background-color: #07c160; color: white; text-align: center; font-size: 18px; font-weight: bold;}
+        .online-bar {padding: 8px 15px; font-size: 12px; color: #666; border-bottom: 1px solid #eee;}
+        .chat-window {flex: 1; padding: 15px; overflow-y: scroll; background-color: #e5e5e5;}
+        .message {margin: 10px 0; display: flex;}
+        .message.my-message {justify-content: flex-end;}
+        .message.other-message {justify-content: flex-start;}
+        .message.system-message {justify-content: center;}
+        .msg-content {max-width: 70%; padding: 10px 15px; border-radius: 10px; position: relative;}
+        .my-message .msg-content {background-color: #07c160; color: white; border-bottom-right-radius: 0;}
+        .other-message .msg-content {background-color: white; color: #333; border-bottom-left-radius: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.1);}
+        .system-message .msg-content {background-color: #f5f5f5; color: #999; font-size: 12px; padding: 5px 10px; border-radius: 4px;}
+        .at-tag {color: #0084ff; font-weight: bold;}
+        .at-tip {border-left: 3px solid #0084ff;}
+        .msg-time {font-size: 10px; color: #999; margin-top: 5px; text-align: right;}
+        .other-message .msg-time {text-align: left;}
+        .system-message .msg-time {display: none;}
+        .msg-img {max-width: 200px; max-height: 200px; border-radius: 8px; cursor: pointer;}
+        .input-area {padding: 10px 15px; background: white; border-top: 1px solid #eee; display: flex; align-items: center; gap: 10px;}
+        .func-btn {width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #f5f5f5; cursor: pointer;}
+        .msg-input {flex: 1; padding: 12px 15px; border: 1px solid #eee; border-radius: 20px; outline: none; font-size: 14px;}
+        .send-btn {padding: 10px 20px; background-color: #07c160; color: white; border: none; border-radius: 20px; cursor: pointer;}
+        .modal {display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center;}
+        .modal-content {background: white; border-radius: 10px; padding: 20px; width: 80%; max-width: 400px;}
+        .user-item {padding: 10px; border-bottom: 1px solid #eee; cursor: pointer;}
+        .user-item:hover {background: #f5f5f5;}
+        .emoji-panel {display: none; position: absolute; bottom: 70px; left: 15px; background: white; border-radius: 10px; padding: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);}
+        .emoji-item {width: 30px; height: 30px; font-size: 20px; text-align: center; line-height: 30px; cursor: pointer; display: inline-block; margin: 2px;}
+        .img-preview {display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 200; align-items: center; justify-content: center;}
+        .preview-img {max-width: 90%; max-height: 90%;}
+        .recall-tip {font-size: 12px; color: #999; text-align: center; margin: 5px 0;}
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">聊天屋</div>
+        <div class="online-bar" id="online-users">在线用户：暂无</div>
+        <div class="chat-window" id="chat-window"></div>
+
+        <div class="input-area">
+            <div class="func-btn" id="at-btn" title="@">@</div>
+            <div class="func-btn" id="emoji-btn" title="表情包">😀</div>
+            <div class="func-btn" id="img-btn" title="图片">🖼️</div>
+            <input type="text" class="msg-input" id="msg-input" placeholder="输入消息...">
+            <button class="send-btn" id="send-btn">发送</button>
+            <input type="file" id="file-input" accept="image/*" style="display: none;">
+        </div>
+    </div>
+
+    <div class="modal" id="at-modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 15px;">选择要@的人</h3>
+            <div id="user-list"></div>
+            <button style="margin-top: 15px; padding: 8px 15px; background: #07c160; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="closeModal('at-modal')">取消</button>
+        </div>
+    </div>
+
+    <div class="emoji-panel" id="emoji-panel">
+        <div class="emoji-list">
+            <span class="emoji-item">😀</span><span class="emoji-item">😁</span><span class="emoji-item">😂</span><span class="emoji-item">🤣</span><span class="emoji-item">😃</span>
+            <span class="emoji-item">😄</span><span class="emoji-item">😅</span><span class="emoji-item">😆</span><span class="emoji-item">😉</span><span class="emoji-item">😊</span>
+            <span class="emoji-item">😋</span><span class="emoji-item">😎</span><span class="emoji-item">😍</span><span class="emoji-item">😘</span><span class="emoji-item">🥰</span>
+            <span class="emoji-item">😗</span><span class="emoji-item">😙</span><span class="emoji-item">😚</span><span class="emoji-item">🙃</span><span class="emoji-item">😜</span>
+            <span class="emoji-item">😝</span><span class="emoji-item">😛</span><span class="emoji-item">🤑</span><span class="emoji-item">🤗</span><span class="emoji-item">🤔</span>
+            <span class="emoji-item">🤨</span><span class="emoji-item">😐</span><span class="emoji-item">😑</span><span class="emoji-item">😶</span><span class="emoji-item">🙄</span>
+            <span class="emoji-item">😏</span><span class="emoji-item">😣</span><span class="emoji-item">😥</span><span class="emoji-item">😮</span><span class="emoji-item">🤐</span>
+            <span class="emoji-item">😯</span><span class="emoji-item">😪</span><span class="emoji-item">😫</span><span class="emoji-item">🥱</span><span class="emoji-item">😴</span>
+        </div>
+    </div>
+
+    <div class="img-preview" id="img-preview">
+        <img src="" class="preview-img" id="preview-img">
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script>
+        const socket = io({ transports: ['websocket'], secure: true });
+        const chatWindow = document.getElementById('chat-window');
+        const msgInput = document.getElementById('msg-input');
+        const sendBtn = document.getElementById('send-btn');
+        const atBtn = document.getElementById('at-btn');
+        const emojiBtn = document.getElementById('emoji-btn');
+        const imgBtn = document.getElementById('img-btn');
+        const fileInput = document.getElementById('file-input');
+        const onlineUsersEl = document.getElementById('online-users');
+        const atModal = document.getElementById('at-modal');
+        const userList = document.getElementById('user-list');
+        const emojiPanel = document.getElementById('emoji-panel');
+        const imgPreview = document.getElementById('img-preview');
+        const previewImg = document.getElementById('preview-img');
+
+        const currentUser = "{{ username }}";
+        const chatHistory = JSON.parse('{{ chat_history|safe }}');
+        let onlineUsers = [];
+        let sentMessageIds = new Set();
+
+        window.onload = function() {
+            chatHistory.forEach(msg => {
+                addMessage(msg);
+            });
+        };
+
+        function openModal(modalId) {
+            document.getElementById(modalId).style.display = 'flex';
+        }
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+
+        atBtn.addEventListener('click', () => {
+            if (onlineUsers.length === 0) {
+                alert('暂无在线用户可@');
+                return;
+            }
+            userList.innerHTML = '';
+            onlineUsers.forEach(user => {
+                if (user === currentUser) return;
+                const item = document.createElement('div');
+                item.className = 'user-item';
+                item.innerText = user;
+                item.onclick = () => {
+                    msgInput.value += `@${user} `;
+                    closeModal('at-modal');
+                    msgInput.focus();
+                };
+                userList.appendChild(item);
+            });
+            openModal('at-modal');
+        });
+
+        emojiBtn.addEventListener('click', () => {
+            emojiPanel.style.display = emojiPanel.style.display === 'block' ? 'none' : 'block';
+        });
+
+        // 表情包修复：点击只加一个
+        document.querySelectorAll('.emoji-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.stopPropagation();
+                msgInput.value += item.textContent.trim();
+                msgInput.focus();
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!emojiBtn.contains(e.target) && !emojiPanel.contains(e.target)) {
+                emojiPanel.style.display = 'none';
+            }
+        });
+
+        imgBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                if (result.success) {
+                    sendMessage({
+                        type: 'image',
+                        msg: result.url
+                    });
+                } else {
+                    alert('图片上传失败：' + result.msg);
+                }
+            } catch (err) {
+                alert('图片上传失败：' + err.message);
+            }
+            fileInput.value = '';
+        });
+
+        function sendMessage(customData = {}) {
+            const msgType = customData.type || 'text';
+            let msg = customData.msg || msgInput.value.trim();
+
+            if (msgType === 'text' && !msg) return;
+
+            const atUsers = [];
+            const atRegex = /@([^ ]+)/g;
+            let match;
+            while ((match = atRegex.exec(msg)) !== null) {
+                atUsers.push(match[1]);
+            }
+
+            const msgId = `${currentUser}_${Date.now()}`;
+            sentMessageIds.add(msgId);
+
+            const sendData = {
+                msg: msg,
+                type: msgType,
+                at_users: atUsers,
+                msg_id: msgId
+            };
+
+            socket.emit('message', sendData);
+
+            if (msgType === 'text') {
+                msgInput.value = '';
+            }
+        }
+
+        sendBtn.addEventListener('click', () => sendMessage());
+        msgInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        socket.on('message', (data) => {
+            if (data.user === currentUser && sentMessageIds.has(data.msg_id)) {
+                sentMessageIds.delete(data.msg_id);
+                addMessage(data, true);
+            } else if (data.user !== currentUser) {
+                addMessage(data);
+            }
+        });
+
+        socket.on('user_list', (users) => {
+            onlineUsers = users;
+            onlineUsersEl.innerText = `在线用户：${users.join('、') || '暂无'}`;
+        });
+
+        function addMessage(data, isMyMsg = false) {
+            const { msg, user, type, at_users, time, msg_id, recall_id } = data;
+            const isSystem = user === '系统';
+            isMyMsg = isMyMsg || user === currentUser;
+
+            if (recall_id) {
+                const recallMsg = document.getElementById(recall_id);
+                if (recallMsg) {
+                    recallMsg.innerHTML = '<div class="recall-tip">该消息已被撤回</div>';
+                }
+                return;
+            }
+
+            if (document.getElementById(msg_id)) {
+                return;
+            }
+
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${isMyMsg ? 'my-message' : isSystem ? 'system-message' : 'other-message'}`;
+            msgDiv.id = msg_id;
+
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'msg-content';
+
+            if (at_users && at_users.includes(currentUser) && !isMyMsg && !isSystem) {
+                contentDiv.classList.add('at-tip');
+            }
+
+            switch (type) {
+                case 'text':
+                    let showMsg = msg;
+                    if (at_users && at_users.length > 0) {
+                        at_users.forEach(atUser => {
+                            showMsg = showMsg.replace(`@${atUser}`, `<span class="at-tag">@${atUser}</span>`);
+                        });
+                    }
+                    contentDiv.innerHTML = `<strong>${!isSystem ? user + '：' : ''}</strong>${showMsg}`;
+                    break;
+                case 'image':
+                    const img = document.createElement('img');
+                    img.src = msg;
+                    img.className = 'msg-img';
+                    img.onclick = () => {
+                        previewImg.src = msg;
+                        imgPreview.style.display = 'flex';
+                    };
+                    contentDiv.appendChild(img);
+                    if (!isSystem) {
+                        contentDiv.innerHTML = `<strong>${user}：</strong>` + contentDiv.innerHTML;
+                    }
+                    break;
+                default:
+                    contentDiv.innerText = msg;
+            }
+
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'msg-time';
+            timeDiv.innerText = time || new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'});
+            contentDiv.appendChild(timeDiv);
+
+            if (isMyMsg && !isSystem) {
+                msgDiv.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    if (confirm('确定撤回这条消息吗？（2分钟内可撤回）')) {
+                        socket.emit('recall_message', { msg_id: msg_id });
+                    }
+                };
+            }
+
+            msgDiv.appendChild(contentDiv);
+            chatWindow.appendChild(msgDiv);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+
+            imgPreview.onclick = () => {
+                imgPreview.style.display = 'none';
+            };
+        }
+
+        socket.on('recall_message', (data) => {
+            addMessage(data);
+        });
+
+        socket.on('kicked', () => {
+            alert('你已被管理员踢出房间！');
+            window.location.href = '/';
+        });
+    </script>
+</body>
+</html>

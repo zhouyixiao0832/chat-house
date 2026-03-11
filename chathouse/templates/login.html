@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>聊天屋 - 登录</title>
+    <style>
+        body {font-family: "Microsoft YaHei", Arial; max-width: 400px; margin: 50px auto; padding: 20px; background-color: #f5f5f5;}
+        .login-box {background: white; border-radius: 12px; padding: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);}
+        h2 {text-align: center; color: #07c160; margin-bottom: 30px;}
+        input {width: 100%; padding: 12px 15px; margin: 10px 0; border-radius: 8px; border: 1px solid #eee; font-size: 14px;}
+        input:focus {outline: none; border-color: #07c160;}
+        button {width: 100%; padding: 12px; background-color: #07c160; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 10px;}
+        .error {color: #f53f3f; text-align: center; margin: 10px 0; font-size: 14px;}
+        .success {color: #07c160; text-align: center; margin: 10px 0; font-size: 14px;}
+        .tips {text-align: center; margin-top: 15px; font-size: 12px; color: #999;}
+        .register-link {text-align: center; margin-top: 10px; font-size: 14px;}
+        .register-link a {color: #07c160; text-decoration: none;}
+    </style>
+</head>
+<body>
+    <div class="login-box">
+        <h2>聊天屋</h2>
+        {% if error %}
+        <div class="error">{{ error }}</div>
+        {% endif %}
+        {% if success %}
+        <div class="success">{{ success }}</div>
+        {% endif %}
+        <form action="/login" method="POST">
+            <input type="text" name="username" placeholder="输入账号" required>
+            <input type="password" name="password" placeholder="输入密码" required>
+            <button type="submit">登录</button>
+        </form>
+        <div class="tips">
+            测试账号：user1/123456 | user2/654321 | 初中生/123123<br>
+        </div>
+        <div class="register-link">
+            还没有账号？<a href="/register">点击注册</a>
+        </div>
+    </div>
+</body>
+</html>

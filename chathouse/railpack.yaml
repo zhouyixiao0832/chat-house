@@ -1,0 +1,3 @@
+provider: python
+pythonVersion: "3.11"
+startCommand: gunicorn --worker-class eventlet -w 1 app:app

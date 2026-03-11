@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>聊天屋 - 管理员面板</title>
+    <style>
+        body {font-family: "Microsoft YaHei", Arial; max-width: 800px; margin: 50px auto; padding: 20px; background-color: #f5f5f5;}
+        .panel {background: white; border-radius: 12px; padding: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);}
+        h2 {color: #ff4d4f; margin-bottom: 20px; text-align: center;}
+        .section {margin-bottom: 30px; border-bottom: 1px solid #eee; padding-bottom: 20px;}
+        .section:last-child {border-bottom: none; margin-bottom: 0; padding-bottom: 0;}
+        h3 {color: #1f2f3d; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;}
+        .user-list {border: 1px solid #eee; border-radius: 8px; padding: 10px; max-height: 300px; overflow-y: auto;}
+        .user-item {padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center;}
+        .user-item:last-child {border-bottom: none;}
+        .user-item span {flex: 1;}
+        button {padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; transition: all 0.2s;}
+        .kick-btn {background-color: #ff4d4f; color: white; margin-right: 8px;}
+        .kick-btn:hover {background-color: #ff3838;}
+        .delete-btn {background-color: #faad14; color: white;}
+        .delete-btn:hover {background-color: #f59f00;}
+        .msg-box {margin-top: 10px; padding: 10px; border-radius: 4px; display: none;}
+        .success {background-color: #f0f9eb; color: #52c41a; display: block;}
+        .error {background-color: #fff2f2; color: #ff4d4f; display: block;}
+        .empty-tip {text-align: center; color: #999; padding: 20px;}
+        .refresh-btn {padding: 6px 10px; background-color: #1890ff; color: white; font-size: 12px; margin-left: 10px;}
+    </style>
+</head>
+<body>
+    <div class="panel">
+        <h2>聊天屋 - 管理员管理面板</h2>
+
+        <!-- 在线用户管理 -->
+        <div class="section">
+            <h3>
+                在线用户
+                <button class="refresh-btn" onclick="refreshOnlineUsers()">刷新</button>
+            </h3>
+            <div class="user-list" id="online-users">
+                {% if online_users %}
+                    {% for user in online_users %}
+                    <div class="user-item" data-user="{{ user }}">
+                        <span>{{ user }}</span>
+                        <div>
+                            <button class="kick-btn" onclick="kickUser('{{ user }}', this)">踢出</button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-tip">暂无在线用户</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 所有注册用户管理 -->
+        <div class="section">
+            <h3>所有注册用户</h3>
+            <div class="user-list" id="all-users">
+                {% if all_users %}
+                    {% for user in all_users %}
+                    <div class="user-item" data-user="{{ user }}">
+                        <span>{{ user }}</span>
+                        <div>
+                            <button class="delete-btn" onclick="deleteUser('{{ user }}', this)">删除账号</button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-tip">暂无注册用户</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 消息提示框 -->
+        <div class="msg-box" id="msg-box"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script>
+        // 初始化Socket连接，监听用户上下线
+        const socket = io({ transports: ['websocket'], secure: true });
+        const msgBox = document.getElementById('msg-box');
+        const onlineUserList = document.getElementById('online-users');
+
+        // 显示提示消息（3秒后自动消失）
+        function showMsg(text, isSuccess) {
+            msgBox.className = 'msg-box ' + (isSuccess ? 'success' : 'error');
+            msgBox.innerText = text;
+            setTimeout(() => {
+                msgBox.className = 'msg-box';
+            }, 3000);
+        }
+
+        // 踢出用户
+        function kickUser(user, btn) {
+            if (confirm(`确定要踢出【${user}】吗？踢出后该用户将被强制退出聊天！`)) {
+                // 禁用按钮，防止重复点击
+                btn.disabled = true;
+                btn.innerText = '处理中...';
+                
+                fetch('/admin/kick', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: `user=${encodeURIComponent(user)}`
+                }).then(res => res.json()).then(data => {
+                    if (data.success) {
+                        showMsg(data.msg, true);
+                        // 从页面移除该用户
+                        const item = btn.closest('.user-item');
+                        if (item) item.remove();
+                        // 检查在线列表是否为空
+                        checkEmpty(onlineUserList);
+                    } else {
+                        showMsg(data.msg, false);
+                    }
+                }).catch(err => {
+                    showMsg('踢人失败：网络错误', false);
+                }).finally(() => {
+                    // 恢复按钮
+                    btn.disabled = false;
+                    btn.innerText = '踢出';
+                });
+            }
+        }
+
+        // 删除用户
+        function deleteUser(user, btn) {
+            if (confirm(`警告！确定要删除【${user}】的账号吗？此操作不可恢复，该用户将无法再登录！`)) {
+                // 禁用按钮，防止重复点击
+                btn.disabled = true;
+                btn.innerText = '处理中...';
+                
+                fetch('/admin/delete', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: `user=${encodeURIComponent(user)}`
+                }).then(res => res.json()).then(data => {
+                    if (data.success) {
+                        showMsg(data.msg, true);
+                        // 从页面移除该用户
+                        const item = btn.closest('.user-item');
+                        if (item) item.remove();
+                        // 检查所有用户列表是否为空
+                        checkEmpty(document.getElementById('all-users'));
+                    } else {
+                        showMsg(data.msg, false);
+                    }
+                }).catch(err => {
+                    showMsg('删除失败：网络错误', false);
+                }).finally(() => {
+                    // 恢复按钮
+                    btn.disabled = false;
+                    btn.innerText = '删除账号';
+                });
+            }
+        }
+
+        // 刷新在线用户列表
+        function refreshOnlineUsers() {
+            window.location.reload();
+        }
+
+        // 检查列表是否为空，显示空提示
+        function checkEmpty(listEl) {
+            const items = listEl.querySelectorAll('.user-item');
+            if (items.length === 0) {
+                listEl.innerHTML = '<div class="empty-tip">暂无相关用户</div>';
+            }
+        }
+
+        // 监听Socket：在线用户列表更新
+        socket.on('user_list', (users) => {
+            onlineUserList.innerHTML = '';
+            if (users.length === 0) {
+                onlineUserList.innerHTML = '<div class="empty-tip">暂无在线用户</div>';
+                return;
+            }
+            users.forEach(user => {
+                const item = document.createElement('div');
+                item.className = 'user-item';
+                item.dataset.user = user;
+                item.innerHTML = `
+                    <span>${user}</span>
+                    <div>
+                        <button class="kick-btn" onclick="kickUser('${user}', this)">踢出</button>
+                    </div>
+                `;
+                onlineUserList.appendChild(item);
+            });
+        });
+
+        // 监听Socket：用户被踢出
+        socket.on('kicked', () => {
+            showMsg('当前账号已被其他管理员操作', false);
+        });
+    </script>
+</body>
+</html>

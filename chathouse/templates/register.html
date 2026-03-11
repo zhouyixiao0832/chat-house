@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>聊天屋 - 注册</title>
+    <style>
+        body {font-family: "Microsoft YaHei", Arial; max-width: 400px; margin: 50px auto; padding: 20px; background-color: #f5f5f5;}
+        .register-box {background: white; border-radius: 12px; padding: 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);}
+        h2 {text-align: center; color: #07c160; margin-bottom: 30px;}
+        input {width: 100%; padding: 12px 15px; margin: 10px 0; border-radius: 8px; border: 1px solid #eee; font-size: 14px;}
+        input:focus {outline: none; border-color: #07c160;}
+        button {width: 100%; padding: 12px; background-color: #07c160; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 10px;}
+        .error {color: #f53f3f; text-align: center; margin: 10px 0; font-size: 14px;}
+        .login-link {text-align: center; margin-top: 10px; font-size: 14px;}
+        .login-link a {color: #07c160; text-decoration: none;}
+    </style>
+</head>
+<body>
+    <div class="register-box">
+        <h2>聊天屋 - 账号注册</h2>
+        {% if error %}
+        <div class="error">{{ error }}</div>
+        {% endif %}
+        <form action="/do_register" method="POST">
+            <input type="text" name="username" placeholder="设置账号名" required>
+            <input type="password" name="password" placeholder="设置密码" required>
+            <input type="password" name="confirm_pwd" placeholder="确认密码" required>
+            <button type="submit">注册</button>
+        </form>
+        <div class="login-link">
+            已有账号？<a href="/">返回登录</a>
+        </div>
+    </div>
+</body>
+</html>
