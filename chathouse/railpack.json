@@ -1,0 +1,12 @@
+{
+  "provider": "python",
+  "pythonVersion": "3.11",
+  "build": {
+    "commands": {
+      "install": "pip install -r requirements.txt"
+    }
+  },
+  "deploy": {
+    "startCommand": "gunicorn --worker-class eventlet -w 1 main:app"
+  }
+}
